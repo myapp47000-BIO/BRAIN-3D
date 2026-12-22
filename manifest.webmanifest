@@ -1,0 +1,42 @@
+{
+  "name": "ذاكرة ونسيان — بين الطب والفلسفة",
+  "short_name": "ذاكرة ونسيان",
+  "description": "تطبيق تفاعلي منهجي عن الذاكرة والنسيان: المفاهيم والنظريات، مخ ثلاثي الأبعاد، أمراض الذاكرة، التشخيص والعلاج، تقنيات تنشيط الذاكرة عند الصغار، واختبارات تفاعلية.",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#070d18",
+  "theme_color": "#070d18",
+  "categories": ["education", "medical", "books", "health"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "المخ ثلاثي الأبعاد",
+      "short_name": "المخ 3D",
+      "url": "./index.html#/brain",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "الاختبارات",
+      "short_name": "اختبارات",
+      "url": "./index.html#/tests",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "ذاكرة الصغار",
+      "short_name": "الصغار",
+      "url": "./index.html#/kids",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
