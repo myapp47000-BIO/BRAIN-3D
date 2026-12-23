@@ -271,7 +271,7 @@ window.ZN = window.ZN || {};
       clinic: "Diagnostic et traitement",
       kids: "Mémoire de l'enfant",
       boost: "Stimuler la mémoire",
-      tests: "Tests",
+      tests: "Tests de mémoire",
       method: "Méthode et sources"
     },
     progress: {

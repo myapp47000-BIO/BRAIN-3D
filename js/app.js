@@ -20,7 +20,7 @@
     { id: "clinic", name: "التشخيص والعلاج" },
     { id: "kids", name: "ذاكرة الصغار" },
     { id: "boost", name: "تحفيز الذاكرة" },
-    { id: "tests", name: "الاختبارات" },
+    { id: "tests", name: "اختبارات الذاكرة" },
     { id: "method", name: "المنهج والمصادر" }
   ];
   const TRACKED = SECTIONS.filter(s => s.id !== "home").map(s => s.id);
@@ -261,7 +261,7 @@
       { icon: "⌘", title: T("تشريح الدماغ والأعصاب", "Anatomie du cerveau et des nerfs"), desc: T("أربع نوافذ تفاعلية: محاكاة الإحساس، السيالة العصبية، المشبك والنواقل، وخريطة تشريحية للأعصاب.", "Quatre fenêtres interactives : simulation des sens, influx nerveux, synapse et neurotransmetteurs, carte anatomique des nerfs."), href: "#/anatomy" },
       { icon: "✚", title: T("أمراض الذاكرة", "Maladies de la mémoire"), desc: T("ألزهايمر، الخرف الوعائي، أجسام ليوي، كورساكوف، الصدمة، الصرع… بأعراضها وآلياتها.", "Alzheimer, démence vasculaire, corps de Lewy, Korsakoff, stress post-traumatique, épilepsie… symptômes et mécanismes."), href: "#/diseases" },
       { icon: "✦", title: T("ذاكرة الصغار", "Mémoire de l'enfant"), desc: I.isFr ? `${D.kids.length} techniques classiques et modernes, avec un générateur de programme hebdomadaire selon l'âge et l'objectif.` : `${ar(D.kids.length)} تقنية كلاسيكية وحديثة، مع مولّد خطة أسبوعية بحسب العمر والهدف.`, href: "#/kids" },
-      { icon: "◎", title: T("اختبارات تفاعلية", "Tests interactifs"), desc: T("مدى الأرقام، مطابقة الأزواج، سايمون، استرجاع الكلمات، N-Back، نماذج ذكاء واختبار مفاهيم.", "Empan de chiffres, paires, Simon, rappel de mots, N-Back, questionnaires et test de concepts."), href: "#/tests" }
+      { icon: "◎", title: T("اختبارات الذاكرة حسب العمر", "Tests de mémoire selon l'âge"), desc: T("١٤ اختبارًا تفاعليًا مستوحى من مهام معيارية عالميًا (مدى الأرقام، كورسي، ستروب، تتبّع المسار، N-Back، الطلاقة اللفظية…) مع نصائح لكل فئة عمرية.", "14 tests interactifs inspirés de tâches standardisées mondiales (empan de chiffres, Corsi, Stroop, Trail Making, N-Back, fluence verbale…) avec des conseils par âge."), href: "#/tests" }
     ].map(c => `<a class="card card-clickable" href="${c.href}">
         <div class="card-top"><div class="card-ico">${c.icon}</div></div>
         <h3>${c.title}</h3>
@@ -1333,39 +1333,134 @@
   /* ==========================================================================
      الاختبارات
      ========================================================================== */
+  const GLOBAL_TESTS = [
+    ["Digit Span (WAIS / WISC)", "الذاكرة العاملة اللفظية ومدى الانتباه", "مدى الأرقام"],
+    ["Corsi Block-Tapping", "الذاكرة المكانية-البصرية العاملة", "مكعبات كورسي"],
+    ["Stroop Color–Word Test", "التثبيط والانتباه الانتقائي", "ستروب الألوان"],
+    ["Trail Making Test A/B", "سرعة المعالجة والمرونة الذهنية", "تتبّع المسار A/B"],
+    ["N-Back Task", "تحديث الذاكرة العاملة", "اختبار N-Back"],
+    ["Go/No-Go Task", "كفّ الاستجابة والانتباه المستمر", "إشارة / كفّ"],
+    ["Simple Reaction Time", "سرعة الاستجابة الحركية", "زمن رد الفعل"],
+    ["Semantic Verbal Fluency", "الطلاقة اللفظية وسرعة الاسترجاع", "الطلاقة اللفظية"],
+    ["RAVLT / Word-List Recall", "تعلّم قائمة كلمات واسترجاعها", "استرجاع الكلمات"],
+    ["Paired Associates (WMS)", "الذاكرة الترابطية", "تذكّر أزواج الكلمات"],
+    ["Visual Paired Associates", "الذاكرة البصرية الترابطية", "مطابقة الأزواج"],
+    ["Simon Sequence Task", "المدى التسلسلي البصري-الحركي", "تسلسل سايمون"]
+  ];
+
+  function ageGuideHtml(g) {
+    const tests = ZN.tests.list.filter(t => g.id === "all" || (t.ages || []).includes(g.id));
+    const rec = (g.focus || []).map(id => ZN.tests.list.find(t => t.id === id)).filter(Boolean);
+    const recChips = rec.map(t => `<button type="button" class="chip age-rec" data-test="${t.id}">${t.icon} ${t.name}</button>`).join("");
+    const tips = (g.tips || []).map(x => `<li>${x}</li>`).join("");
+    return `<div class="age-panel-card">
+      <div class="age-panel-head">
+        <div>
+          <div class="kicker">الفئة المختارة · ${g.range}</div>
+          <h3>${g.icon} ${g.title}</h3>
+        </div>
+        <span class="tag gold">${ar(tests.length)} اختبارًا مناسبًا</span>
+      </div>
+      <p class="small muted" style="margin:6px 0 12px">${g.lead}</p>
+      <div class="age-panel-grid">
+        <div>
+          <div class="tiny muted" style="margin-bottom:7px">${g.id === "all" ? "الأكثر شيوعًا وطلبًا" : "الأكثر توصية لهذه الفئة"}</div>
+          <div class="chip-row">${recChips}</div>
+        </div>
+        <div>
+          <div class="tiny muted" style="margin-bottom:7px">نصائح لتقوية الذاكرة في هذه المرحلة</div>
+          <ul class="age-tips">${tips}</ul>
+        </div>
+      </div>
+    </div>`;
+  }
+
   function testsView() {
     const bests = ZN.tests.getBests();
+    const groups = ZN.tests.ageGroups || [];
     const cards = ZN.tests.list.map(t => {
       const b = bests[t.id];
-      return `<button class="test-card" type="button" data-test="${t.id}">
+      return `<button class="test-card" type="button" data-test="${t.id}" data-ages="${(t.ages || []).join(" ")}">
         <div class="card-top" style="margin:0">
           <span class="ico">${t.icon}</span>
+          <span class="rec-badge" hidden>★ الأكثر توصية</span>
           <span class="tag gold">${t.tag}</span>
         </div>
         <h3>${t.name}</h3>
         <p>${t.desc}</p>
+        <div class="test-badges">
+          <span class="age-pill">${t.ageLabel || "كل الأعمار"}</span>
+          ${t.source ? `<span class="src-pill" title="الأصل العلمي">${t.source}</span>` : ""}
+        </div>
         <div class="meta">
           <span>⏱ ${t.duration}</span>
           <span class="best">${b ? "أفضل نتيجة: " + b.display : "لم تُجرَ بعد"}</span>
         </div>
       </button>`;
     }).join("");
+    const chips = groups.map((g, i) => `<button type="button" class="chip age-chip${i === 0 ? " active" : ""}" data-age-group="${g.id}" aria-pressed="${i === 0}">${g.label} <small>${g.range}</small></button>`).join("");
+    const globalRows = GLOBAL_TESTS.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
 
-    return `
-      ${sectionHead("التدريب · الاختبارات",
-        "اختبارات <em>تقوية الذاكرة</em> وتقييم القدرات",
-        "سبعة اختبارات تفاعلية قصيرة: خمسة يقيسون جوانب من الذاكرة والانتباه، وواحد نماذج استدلال، وواحد للمفاهيم. جرّبها فيهدأ الانتباه، وقارن نتائجك بمرور الأيام.")}
-      <div class="callout teal" style="margin-bottom:12px"><strong>قبل أن تبدأ:</strong> اجلس في مكان هادئ، أوقف الإشعارات، وخذ وقتك. هذه الاختبارات <em>تعليمية وتدريبية</em>، نتائجها تُحفظ على جهازك فقط، ولا تُغني عن التقييم النفسي-العصبي المعياري عند الشك في مشكلة.</div>
-      <div class="grid g3" id="testHub">${cards}</div>
+    return `<div id="testSection">
+      ${sectionHead("التدريب · اختبارات الذاكرة",
+        "اختبارات <em>تقوية الذاكرة</em> حسب العمر",
+        `${ar(ZN.tests.list.length)} اختبارًا تفاعليًا قصيرًا مجمّعة حسب الفئة العمرية: اختبارات مستوحاة من مهام معيارية مستخدمة عالميًا في البحث والعيادة (مدى الأرقام، كورسي، ستروب، تتبّع المسار، N-Back، الطلاقة اللفظية…) مع نصائح تدريب مناسبة لكل مرحلة عمرية.`)}
+      <div class="callout teal" style="margin-bottom:12px"><strong>قبل أن تبدأ:</strong> اجلس في مكان هادئ، أوقف الإشعارات، وخذ وقتك. هذه الاختبارات <em>تعليمية وتدريبية</em> مستوحاة من اختبارات عالمية، لكنها ليست نسخًا معيارية رسمية، ونتائجها تُحفظ على جهازك فقط، ولا تُغني عن التقييم الطبي أو النفسي-العصبي عند الشك في مشكلة.</div>
+      <div class="age-bar" role="group" aria-label="اختر الفئة العمرية">${chips}</div>
+      <div id="ageGuide" class="age-guide">${groups.length ? ageGuideHtml(groups[0]) : ""}</div>
+      <div class="grid g3" id="testHub" style="margin-top:14px">${cards}</div>
       <div id="testStage" style="margin-top:22px"></div>
+
+      <section class="mt3" id="globalTests">
+        <header class="section-head">
+          <div class="kicker">المرجع العلمي</div>
+          <h2>اختبارات <em>مجرَّبة عالميًا</em> تُستوحى منها هذه النسخ</h2>
+          <p class="lead">هذه المهام من الأكثر استخدامًا في أبحاث الذاكرة والانتباه والتقييم النفسي-العصبي. نعرض هنا نسخًا تعليمية مبسّطة منها فقط؛ فالنسخ الرسمية (مثل WAIS/WISC وWMS وMMSE وMoCA) تتطلب مواد مرخّصة وإجراءً موحّدًا ومعايير محلية ومختصًا مدرَّبًا.</p>
+        </header>
+        <div class="table-wrap">
+          <table class="global-tests">
+            <thead><tr><th>الاختبار العالمي</th><th>ما يقيسه</th><th>النسخة في التطبيق</th></tr></thead>
+            <tbody>${globalRows}</tbody>
+          </table>
+        </div>
+        <div class="callout mt3"><strong>ملاحظة منهجية:</strong> «مجرَّب عالميًا» تعني أن المهمة الأصلية مستخدمة ومُتحقَّق منها في الأدبيات العلمية، وليس أن نتائج هذه النسخة المبسّطة تُقارن بمعايير سريرية. لا تُستخدم لقياس نسبة ذكاء ولا لتشخيص خرف أو فرط حركة أو أي حالة؛ وإذا لاحظت تراجعًا مستمرًا في الذاكرة أو الانتباه فاستشر طبيبًا أو أخصائيًا نفسيًا عصبيًا.</div>
+      </section>
+
       <div class="callout mt3"><strong>لماذا تختلف نتائجك؟</strong> النوم، القلق، الضجيج، والوقت من اليوم تغيّر الأداء المعرفي أكثر مما يغيّره «الذكاء». قِس نفسك في ظروف متقاربة، وركّز على الاتجاه عبر الأسابيع لا على رقم واحد.</div>
-    `;
+    </div>`;
+  }
+
+  function setAgeGroup(gid, root) {
+    const groups = ZN.tests.ageGroups || [];
+    const g = groups.find(x => x.id === gid) || groups[0];
+    if (!g) return;
+    root.querySelectorAll(".age-chip").forEach(b => {
+      const on = b.getAttribute("data-age-group") === g.id;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    root.querySelectorAll("#testHub [data-test]").forEach(card => {
+      const ok = g.id === "all" || (card.getAttribute("data-ages") || "").split(" ").includes(g.id);
+      card.hidden = !ok;
+      const rec = g.id !== "all" && (g.focus || []).includes(card.getAttribute("data-test"));
+      card.classList.toggle("rec", rec);
+      const badge = card.querySelector(".rec-badge");
+      if (badge) badge.hidden = !rec;
+    });
+    const guide = root.querySelector("#ageGuide");
+    if (guide) guide.innerHTML = ageGuideHtml(g);
   }
 
   function initTests(root) {
-    root.querySelectorAll("[data-test]").forEach(btn => {
-      btn.addEventListener("click", () => openTest(btn.getAttribute("data-test"), root));
+    const wrap = root.querySelector("#testSection");
+    if (!wrap) return;
+    wrap.addEventListener("click", (e) => {
+      const ageBtn = e.target.closest ? e.target.closest("[data-age-group]") : null;
+      if (ageBtn) { setAgeGroup(ageBtn.getAttribute("data-age-group"), root); return; }
+      const testBtn = e.target.closest ? e.target.closest("[data-test]") : null;
+      if (testBtn) openTest(testBtn.getAttribute("data-test"), root);
     });
+    setAgeGroup("all", root);
   }
 
   function refreshTestBest(id) {
