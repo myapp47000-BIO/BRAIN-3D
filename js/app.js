@@ -1569,10 +1569,20 @@
           <span class="tag">اختصار: Ctrl + K للبحث</span>
           <span class="tag">Esc لإغلاق البحث</span>
           <span class="tag">قابل للطباعة</span>
-          <span class="tag">الإصدار ١٫٠</span>
+          <span class="tag">الإصدار ١٫٠٫١٠</span>
         </div>
         <div class="test-actions" style="justify-content:flex-start;margin-top:14px">
           <button class="btn btn-sm" id="printBtn" type="button">🖨 طباعة / حفظ PDF</button>
+        </div>
+      </div>
+
+      <div class="card credit-card mt2" id="creditCard">
+        <div class="kicker">إعداد المشروع</div>
+        <h3>مشروع طلبة ثانوية أبي سالم — تجنينت</h3>
+        <p class="credit-school">أُعدّ هذا التطبيق بوصفه مشروعًا طلابيًا في ثانوية أبي سالم — تجنينت.</p>
+        <div class="credit-row">
+          <span class="credit-role">هندسة وإعداد</span>
+          <strong class="credit-name">حاج اسماعيل رقية بنت ابراهيم</strong>
         </div>
       </div>
     `;

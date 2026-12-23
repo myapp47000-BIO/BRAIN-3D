@@ -202,6 +202,8 @@ strong { color: var(--ink); }
 .progress-card strong { display: block; font-size: .8rem; font-weight: 600; }
 .progress-card small { display: block; color: var(--muted); font-size: .7rem; line-height: 1.5; }
 .sidebar-note { margin: 8px 4px 0; font-size: .67rem; color: var(--faint); line-height: 1.6; }
+.sidebar-credit { margin: -2px 2px 0; padding: 2px 4px 8px; border-bottom: 1px dashed var(--line); font-size: .66rem; font-weight: 600; color: var(--muted); line-height: 1.7; }
+.sidebar-credit b { color: var(--gold-2); font-weight: 700; }
 
 /* ---------- Topbar ---------- */
 .topbar {
@@ -785,6 +787,13 @@ tr:hover td { background: color-mix(in srgb, var(--panel-2) 60%, transparent); }
 .pair-card b { color: var(--gold-2); font-weight: 700; }
 .pair-card span { color: var(--faint); }
 .global-tests td:first-child { color: var(--gold-2); }
+
+/* ---------- بطاقة إعداد المشروع ---------- */
+.credit-card { border-color: color-mix(in srgb, var(--gold) 42%, transparent); background: linear-gradient(165deg, color-mix(in srgb, var(--gold-dim) 55%, var(--panel-2)), var(--panel)); }
+.credit-school { font-size: .8rem; color: var(--muted); margin: 4px 0 0; line-height: 1.8; }
+.credit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.credit-role { font-size: .68rem; font-weight: 600; color: var(--teal); background: var(--teal-dim); border: 1px solid color-mix(in srgb, var(--teal) 32%, transparent); border-radius: 999px; padding: 3px 11px; white-space: nowrap; line-height: 1.6; }
+.credit-name { font-family: var(--font-display); font-size: 1.18rem; color: var(--gold-2); }
 @media (max-width: 760px) {
   .age-panel-grid { grid-template-columns: 1fr; }
   .pair-grid { grid-template-columns: 1fr; }
@@ -886,6 +895,8 @@ tr:hover td { background: color-mix(in srgb, var(--panel-2) 60%, transparent); }
 .foot-mark { font-family: var(--font-display); font-size: 1.1rem; color: var(--ink); }
 .foot-mark span { color: var(--gold); }
 .foot-meta { margin-inline-start: auto; color: var(--faint); }
+.site-foot .foot-credit { flex-basis: 100%; max-width: none; margin-top: 2px; padding-top: 10px; border-top: 1px dashed var(--line); color: var(--muted); line-height: 1.7; }
+.foot-credit b { color: var(--gold-2); font-weight: 600; }
 
 /* ---------- Misc ---------- */
 .divider { height: 1px; background: var(--line); margin: 26px 0; border: 0; }
