@@ -257,7 +257,7 @@
     const mapCards = [
       { icon: "◈", title: T("المفاهيم", "Concepts"), desc: T("تعريفات دقيقة للذاكرة والترميز والتوطيد والاسترجاع والنسيان… مع الأثر الفلسفي والتراثي لكل مفهوم.", "Définitions précises de la mémoire, de l'encodage, de la consolidation, du rappel et de l'oubli… avec l'apport philosophique et patrimonial de chaque notion."), href: "#/concepts" },
       { icon: "⟡", title: T("النظريات", "Théories"), desc: T("خط زمني من أفلاطون وابن سينا إلى خلايا الأثر وإعادة التوطيد والنماذج التنبؤية.", "Chronologie de Platon et Avicenne aux cellules de l'engramme, à la reconsolidation et aux modèles prédictifs."), href: "#/theories" },
-      { icon: "◉", title: T("المخ ثلاثي الأبعاد", "Cerveau 3D"), desc: T("نموذج هلامي ثلاثي الأبعاد تدوّره بنفسك: ١١ منطقة، البنى العميقة، ومحاكاة إصابات الذاكرة وأعراضها.", "Un modèle holographique 3D à faire tourner : 11 régions, structures profondes et simulation des lésions de la mémoire."), href: "#/brain" },
+      { icon: "◉", title: T("المخ ثلاثي الأبعاد", "Cerveau 3D"), desc: T("نموذج تشريحي ثلاثي الأبعاد للمخ تدوّره بنفسك: ١١ منطقة، البنى العميقة، ومحاكاة إصابات الذاكرة وأعراضها.", "Un modèle anatomique 3D du cerveau à faire tourner : 11 régions, structures profondes et simulation des lésions de la mémoire."), href: "#/brain" },
       { icon: "⌘", title: T("تشريح الدماغ والأعصاب", "Anatomie du cerveau et des nerfs"), desc: T("أربع نوافذ تفاعلية: محاكاة الإحساس، السيالة العصبية، المشبك والنواقل، وخريطة تشريحية للأعصاب.", "Quatre fenêtres interactives : simulation des sens, influx nerveux, synapse et neurotransmetteurs, carte anatomique des nerfs."), href: "#/anatomy" },
       { icon: "✚", title: T("أمراض الذاكرة", "Maladies de la mémoire"), desc: T("ألزهايمر، الخرف الوعائي، أجسام ليوي، كورساكوف، الصدمة، الصرع… بأعراضها وآلياتها.", "Alzheimer, démence vasculaire, corps de Lewy, Korsakoff, stress post-traumatique, épilepsie… symptômes et mécanismes."), href: "#/diseases" },
       { icon: "✦", title: T("ذاكرة الصغار", "Mémoire de l'enfant"), desc: I.isFr ? `${D.kids.length} techniques classiques et modernes, avec un générateur de programme hebdomadaire selon l'âge et l'objectif.` : `${ar(D.kids.length)} تقنية كلاسيكية وحديثة، مع مولّد خطة أسبوعية بحسب العمر والهدف.`, href: "#/kids" },
@@ -289,10 +289,10 @@
           </div>
           <div class="hero-visual">
             <div class="brain-stage hero-stage">
-              <canvas id="heroBrain" aria-label="${T("نموذج هلامي ثلاثي الأبعاد للمخ البشري", "Modèle holographique tridimensionnel du cerveau humain")}"></canvas>
-              <span class="stage-corner tl">${T("3D · هولوجرام", "3D · hologramme")}</span>
+              <canvas id="heroBrain" aria-label="${T("نموذج تشريحي ثلاثي الأبعاد للمخ البشري", "Modèle anatomique tridimensionnel du cerveau humain")}"></canvas>
+              <span class="stage-corner tl">${T("3D · تشريحي", "3D · anatomique")}</span>
               <span class="stage-tag"><i></i> ${T("نموذج حي", "Modèle vivant")}</span>
-              <div class="hero-float"><b>${T("اسحب لتدوير النموذج", "Glissez pour faire tourner le modèle")}</b><span>${T("نموذج هلامي تقريبي للعرض التعليمي، لا لقياس التشريح.", "Modèle holographique approximatif à but pédagogique, non destiné à la mesure anatomique.")}</span></div>
+              <div class="hero-float"><b>${T("اسحب لتدوير النموذج", "Glissez pour faire tourner le modèle")}</b><span>${T("نموذج تشريحي تقريبي للعرض التعليمي، لا لقياس التشريح.", "Modèle anatomique approximatif à but pédagogique, non destiné à la mesure anatomique.")}</span></div>
             </div>
           </div>
         </div>
@@ -601,8 +601,8 @@
 
     return `
       ${sectionHead(T("المخ · مخطط تفاعلي", "Cerveau · schéma interactif"),
-        T("المخ الهلامي ثلاثي الأبعاد و<em>مناطق الذاكرة</em>", "Cerveau holographique 3D et <em>régions de la mémoire</em>"),
-        T("نموذج هولوجرامي شبه شفاف للدماغ يمكنك تدويره وتكبيره. اختر منطقة من القائمة أو انقر على أرقامها لترى وظيفتها ودورها في الذاكرة، ثم شغّل «محاكاة إصابة» لترى المنطقة مصابة والأعراض الناتجة عن تلفها.", "Modèle holographique semi-transparent du cerveau, à faire tourner et à agrandir. Choisissez une région dans la liste ou cliquez sur ses numéros pour voir sa fonction et son rôle dans la mémoire, puis lancez « Simulation de lésion » pour voir la région lésée et les symptômes qui en résultent."))}
+        T("المخ التشريحي ثلاثي الأبعاد و<em>مناطق الذاكرة</em>", "Cerveau anatomique 3D et <em>régions de la mémoire</em>"),
+        T("نموذج تشريحي واقعي المظهر للدماغ يمكنك تدويره وتكبيره. اختر منطقة من القائمة أو انقر على أرقامها لترى وظيفتها ودورها في الذاكرة، ثم شغّل «محاكاة إصابة» لترى المنطقة مصابة والأعراض الناتجة عن تلفها.", "Modèle anatomique réaliste du cerveau, à faire tourner et à agrandir. Choisissez une région dans la liste ou cliquez sur ses numéros pour voir sa fonction et son rôle dans la mémoire, puis lancez « Simulation de lésion » pour voir la région lésée et les symptômes qui en résultent."))}
       <div class="brain-layout">
         <div class="brain-panel card">
           <div class="brain-toolbar">
@@ -615,7 +615,7 @@
             <button class="tool-btn" data-brain="reset" type="button">⟲ ${T("إعادة الضبط", "Réinitialiser")}</button>
           </div>
           <div class="brain-canvas-wrap">
-            <canvas id="brainCanvas" aria-label="${T("نموذج هلامي ثلاثي الأبعاد تفاعلي للمخ ومناطق الذاكرة", "Modèle holographique 3D interactif du cerveau et des régions de la mémoire")}"></canvas>
+            <canvas id="brainCanvas" aria-label="${T("نموذج تشريحي ثلاثي الأبعاد تفاعلي للمخ ومناطق الذاكرة", "Modèle anatomique 3D interactif du cerveau et des régions de la mémoire")}"></canvas>
             <span class="brain-hint">${T("اسحب للتدوير · عجلة للتقريب · انقر على رقم", "Glissez pour tourner · molette pour zoomer · cliquez sur un numéro")}</span>
           </div>
           <div class="brain-legend">
@@ -645,7 +645,7 @@
         <div class="grid g3">${mapCards}</div>
       </section>
 
-      <div class="callout mt3"><strong>${T("حدود النموذج:", "Limites du modèle :")}</strong> ${T("الشكل هولوجرامي تقريبي لأغراض تعليمية، والمناطق موزّعة على شبكات منتشرة وليست «صناديق» منفصلة؛ الذاكرة وظيفة الشبكة كلها لا خزانة في بقعة واحدة. و«محاكاة الإصابة» تبسّط أعراض آفة موضعية، بينما تختلف الأعراض سريريًا حسب حجم التلف وجانبه وامتداده.", "La forme holographique est approximative et pédagogique ; les régions sont réparties sur des réseaux diffus et ne sont pas des « boîtes » séparées : la mémoire est une fonction de tout le réseau, non un coffre en un seul endroit. La « simulation de lésion » simplifie les symptômes d'une lésion focale, qui varient en clinique selon la taille, le côté et l'étendue.")}</div>
+      <div class="callout mt3"><strong>${T("حدود النموذج:", "Limites du modèle :")}</strong> ${T("الشكل التشريحي تقريبي لأغراض تعليمية، والمناطق موزّعة على شبكات منتشرة وليست «صناديق» منفصلة؛ الذاكرة وظيفة الشبكة كلها لا خزانة في بقعة واحدة. و«محاكاة الإصابة» تبسّط أعراض آفة موضعية، بينما تختلف الأعراض سريريًا حسب حجم التلف وجانبه وامتداده.", "La forme anatomique est approximative et pédagogique ; les régions sont réparties sur des réseaux diffus et ne sont pas des « boîtes » séparées : la mémoire est une fonction de tout le réseau, non un coffre en un seul endroit. La « simulation de lésion » simplifie les symptômes d'une lésion focale, qui varient en clinique selon la taille, le côté et l'étendue.")}</div>
     `;
   }
 

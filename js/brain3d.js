@@ -1,9 +1,9 @@
 /* ==========================================================================
-   ذاكرة ونسيان — محرّك المخ الهلامي ثلاثي الأبعاد (Canvas 2D خالص، بلا مكتبات)
+   ذاكرة ونسيان — محرّك المخ التشريحي ثلاثي الأبعاد (Canvas 2D خالص، بلا مكتبات)
    --------------------------------------------------------------------------
-   نموذج شبكي شبه شفاف (هولوجرام) لنصفَي الكرة المخية بتلافيفه وشقوقه
-   (الشق الجانبي والمركزي)، والمخيخ بشرائطه، وجذع الدماغ، مع نوى عميقة
-   متوهجة: الحُصين، القشرة الأنفية الداخلية، اللوزة، المهاد، العقد القاعدية.
+   نموذج سطحِي واقعي بإضاءة ولمعان: قشرة وردية-بيضاء بتلافيف عميقة،
+   مخيخ أحمر وردي، جذع دماغ بيج، ونوى عميقة متوهجة: الحُصين، القشرة الأنفية
+   الداخلية، اللوزة، المهاد، العقد القاعدية.
    يُبرز المنطقة المختارة، ويحاكي إصابة أي منطقة (آفة) بتغيّر لونها ونبضها
    وإشارات تنبيه، مع بقاء بيانات الأعراض في طبقة التطبيق.
    ========================================================================== */
@@ -11,6 +11,8 @@
   "use strict";
 
   const TAU = Math.PI * 2;
+  // ميلان النموذج ليظهر بمنظر جانبي شبه واقعي عند زاوية العرض الافتراضية
+  const MODEL_TILT = -0.78;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const smooth = (e0, e1, x) => {
     const t = clamp((x - e0) / (e1 - e0), 0, 1);
@@ -116,6 +118,96 @@
     return s;
   }
 
+  /* --------------------------------------------------------------------------
+     خامات واقعية للمخ + جدول تظليل مسبق (تدرّج منتشر + لمعة بيضاء)
+     الفهارس: 0 قشرة، 1 مخيخ، 2 جذع، 3 إصابة، 4-6 نسخ باهتة، 7-12 مناطق مختارة
+     -------------------------------------------------------------------------- */
+  const MAT_COUNT = 13;
+  const MAT_LESION = 3;
+  const SEL_IDS = ["prefrontal", "temporal", "parietal", "occipital", "cerebellum", "brainstem"];
+  const SEL_MAT_BY_PAL = {};
+  SEL_IDS.forEach((id, k) => { if (REGION_INDEX[id]) SEL_MAT_BY_PAL[REGION_INDEX[id]] = 7 + k; });
+  const BASE_MAT_BY_PAL = {};
+  if (REGION_INDEX.cerebellum) BASE_MAT_BY_PAL[REGION_INDEX.cerebellum] = 1;
+  if (REGION_INDEX.brainstem) BASE_MAT_BY_PAL[REGION_INDEX.brainstem] = 2;
+
+  const SHADE_LUT = { dark: [], light: [] };
+  const MAT_SPEC = { dark: [], light: [] };
+  const MAT_DEFS_BY_THEME = { dark: [], light: [] };
+  const LIGHT_CFG = {
+    dark: { amb: 0.26, dif: 0.82, rim: 0.07, gamma: 0.80 },
+    light: { amb: 0.32, dif: 0.72, rim: 0.05, gamma: 0.78 }
+  };
+  const SPEC_MAX = 0.85;
+
+  const MATERIAL_DEFS = {
+    dark: {
+      cortex:     { base: [247, 230, 238], shadow: [72, 45, 72], specAmt: 0.92, specPow: 30 },
+      cerebellum: { base: [200, 120, 124], shadow: [80, 33, 44], specAmt: 0.64, specPow: 22 },
+      stem:       { base: [214, 190, 168], shadow: [80, 62, 56], specAmt: 0.46, specPow: 18 },
+      lesion:     { base: [235, 58, 58],   shadow: [94, 10, 20], specAmt: 0.68, specPow: 22 }
+    },
+    light: {
+      cortex:     { base: [245, 222, 233], shadow: [108, 78, 102], specAmt: 0.70, specPow: 24 },
+      cerebellum: { base: [199, 116, 120], shadow: [98, 44, 54], specAmt: 0.54, specPow: 22 },
+      stem:       { base: [214, 189, 168], shadow: [98, 74, 66], specAmt: 0.40, specPow: 18 },
+      lesion:     { base: [220, 44, 44],   shadow: [104, 14, 22], specAmt: 0.54, specPow: 22 }
+    }
+  };
+
+  (function buildShadeLut() {
+    const defs = MATERIAL_DEFS;
+    function dimOf(m) {
+      return {
+        base: mixRgb(m.base, [84, 82, 102], 0.46),
+        shadow: mixRgb(m.shadow, [34, 30, 44], 0.55),
+        specAmt: m.specAmt * 0.50,
+        specPow: m.specPow
+      };
+    }
+    for (const th of ["dark", "light"]) {
+      const d = defs[th];
+      const mats = new Array(MAT_COUNT);
+      mats[0] = d.cortex; mats[1] = d.cerebellum; mats[2] = d.stem; mats[3] = d.lesion;
+      mats[4] = dimOf(mats[0]); mats[5] = dimOf(mats[1]); mats[6] = dimOf(mats[2]);
+      SEL_IDS.forEach((id, k) => {
+        const reg = REGION_BY_ID[id];
+        if (!reg) { mats[7 + k] = mats[0]; return; }
+        const natural = id === "cerebellum" ? mats[1] : (id === "brainstem" ? mats[2] : mats[0]);
+        const tint = reg.rgb;
+        const base = mixRgb(tint, [255, 255, 255], 0.12);
+        mats[7 + k] = {
+          base: base,
+          shadow: mixRgb(natural.shadow, tint.map(v => Math.round(v * 0.30)), 0.60),
+          specAmt: Math.min(0.95, natural.specAmt + 0.05),
+          specPow: natural.specPow
+        };
+      });
+      MAT_DEFS_BY_THEME[th] = mats.map(m => ({
+        base: m.base.slice(), shadow: m.shadow.slice(), specAmt: m.specAmt, specPow: m.specPow
+      }));
+      for (let m = 0; m < MAT_COUNT; m++) {
+        const mat = mats[m] || mats[0];
+        const lut = new Array(64 * 8);
+        MAT_SPEC[th][m] = { pow: mat.specPow, amt: mat.specAmt };
+        for (let di = 0; di < 64; di++) {
+          const t = di / 63;
+          const rr = mat.shadow[0] + (mat.base[0] - mat.shadow[0]) * t;
+          const gg = mat.shadow[1] + (mat.base[1] - mat.shadow[1]) * t;
+          const bb = mat.shadow[2] + (mat.base[2] - mat.shadow[2]) * t;
+          for (let si = 0; si < 8; si++) {
+            const sp = (si / 7) * SPEC_MAX;
+            const r = Math.min(255, Math.round(rr + (255 - rr) * sp));
+            const g = Math.min(255, Math.round(gg + (248 - gg) * sp));
+            const b = Math.min(255, Math.round(bb + (253 - bb) * sp));
+            lut[di * 8 + si] = "rgb(" + r + "," + g + "," + b + ")";
+          }
+        }
+        SHADE_LUT[th][m] = lut;
+      }
+    }
+  })();
+
   /* ==========================================================================
      بناء النموذج الهندسي (شبكة رباعيات + نوى عميقة)
      الإحداثيات: x يمين/يسار، y أعلى/أسفل، z أمام/خلف
@@ -124,11 +216,19 @@
 
   /* نقطة على سطح نصف الكرة المخية: (dx,dy,dz) اتجاه على الكرة الواحدة */
   function hemiPoint(dx, dy, dz, side) {
-    // تموّج التلافيف (gyri) — حتمي ومتماسك
-    const g = 1
-      + 0.040 * Math.sin(6.1 * dx + 4.6 * dy + 5.4 * dz + 0.9 * side)
-      + 0.027 * Math.sin(-10.3 * dz + 8.4 * dy + 4.6 * dx + 0.5)
-      + 0.011 * Math.sin(11.0 * dy + 7.0 * dx - 8.0 * dz + 1.7);
+    /* تلافيف (gyri) عميقة ومتعرّجة: مجال ملتوٍ من عدة موجات جيبية
+       تنتج فصوصًا مستديرة تفصل بينها شقوق ضيقة داكنة (sulci). */
+    const sd = side * 0.24;
+    const wx = dx + 0.38 * Math.sin(3.4 * dy + 2.9 * dz + 0.6 + sd)
+                  + 0.11 * Math.sin(6.2 * dy - 4.9 * dz + 1.2);
+    const wy = dy + 0.38 * Math.sin(3.2 * dz - 3.0 * dx + 1.6 - sd * 0.4)
+                  + 0.10 * Math.sin(6.0 * dz + 5.1 * dx + 0.3);
+    const wz = dz + 0.34 * Math.sin(3.0 * dx + 3.1 * dy + 2.4 + sd * 0.6);
+    const ga = Math.sin(8.8 * wx + 1.3 * Math.sin(3.6 * wy + 2.7 * wz));
+    const gb = Math.sin(8.4 * wy + 1.3 * Math.sin(3.4 * wz + 2.7 * wx + 1.0));
+    const gc = Math.sin(8.0 * wz + 1.2 * Math.sin(3.2 * wx + 2.7 * wy + 2.0));
+    const fold = Math.tanh(2.1 * (0.58 * ga + 0.42 * gb + 0.28 * gc));
+    const g = 1 + 0.070 * fold;
     let x = side * (0.055 + 0.505 * Math.abs(dx) * g);
     let y = 0.12 + (dy >= 0 ? 0.60 : 0.55) * dy * g;
     let z = 0.02 + 0.90 * dz * g;
@@ -152,21 +252,21 @@
     if (z > 0.40) y -= 0.075 * ((z - 0.40) / 0.55);
 
     // شقوق السطح الوحشي: الشق الجانبي (سيلفيوس) والشق المركزي
-    const latW = smooth(0.22, 0.58, Math.abs(dx));
+    const latW = smooth(0.20, 0.56, Math.abs(dx));
     if (latW > 0.001) {
       const tz = clamp((0.36 - z) / 0.74, 0, 1);
       const ySyl = -0.185 + 0.165 * tz;
       const wSyl = smooth(-0.46, -0.28, z) * (1 - smooth(0.30, 0.48, z));
-      const dSyl = (y - ySyl) / 0.050;
-      let cut = 0.078 * wSyl * Math.exp(-dSyl * dSyl);
+      const dSyl = (y - ySyl) / 0.046;
+      let cut = 0.052 * wSyl * Math.exp(-dSyl * dSyl);
       const yC = clamp((0.70 - y) / 0.70, 0, 1);
       const zC = -0.12 + 0.16 * yC;
       const wCen = smooth(0.02, 0.18, y) * (1 - smooth(0.74, 0.84, y));
-      const dCen = (z - zC) / 0.042;
-      cut += 0.042 * wCen * Math.exp(-dCen * dCen);
+      const dCen = (z - zC) / 0.040;
+      cut += 0.036 * wCen * Math.exp(-dCen * dCen);
       x -= side * latW * cut;
     }
-    return [x, y, z];
+    return [x, y, z, 0.5 + 0.5 * fold];
   }
 
   /* تصنيف المنطقة حسب موضع مركز الرباعية */
@@ -185,12 +285,17 @@
 
     const rand = mulberry32(20260412);
     const verts = [];   // x,y,z مسطحة
+    const vao = [];     // إظلام الشقوق (0..1)
     const qIdx = [];    // 4 فهارس رؤوس لكل رباعية
     const qPal = [];    // فهرس اللوحة
     const qNrm = [];    // nx,ny,nz (فضاء النموذج)
     const qCen = [];    // cx,cy,cz (فضاء النموذج)
 
-    function addV(x, y, z) { verts.push(x, y, z); return verts.length / 3 - 1; }
+    function addV(x, y, z, ao) {
+      verts.push(x, y, z);
+      vao.push(ao === undefined ? 0.88 : ao);
+      return verts.length / 3 - 1;
+    }
 
     function addQuad(i0, i1, i2, i3, pal, rx, ry, rz) {
       const x0 = verts[i0 * 3], y0 = verts[i0 * 3 + 1], z0 = verts[i0 * 3 + 2];
@@ -215,8 +320,8 @@
     const scale = Math.pow(detail, 0.75);
 
     /* --- نصفا الكرة المخية --- */
-    const hLat = Math.max(8, Math.round(22 * scale));
-    const hLon = Math.max(12, Math.round(36 * scale));
+    const hLat = Math.max(22, Math.round(56 * scale));
+    const hLon = Math.max(34, Math.round(100 * scale));
     for (const side of [-1, 1]) {
       const base = verts.length / 3;
       for (let i = 0; i <= hLat; i++) {
@@ -225,9 +330,39 @@
         for (let j = 0; j < hLon; j++) {
           const lon = (j / hLon) * TAU;
           const p = hemiPoint(cl * Math.sin(lon), sl, cl * Math.cos(lon), side);
-          addV(p[0], p[1], p[2]);
+          addV(p[0], p[1], p[2], p[3]);
         }
       }
+      /* تنعيم خفيف للقشرة: يحوّل التلافيف إلى نتوءات مستديرة ملساء */
+      {
+        const cnt = (hLat + 1) * hLon;
+        let src = new Float32Array(cnt * 3);
+        for (let k = 0; k < cnt * 3; k++) src[k] = verts[base * 3 + k];
+        let dst = new Float32Array(cnt * 3);
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 1; i < hLat; i++) {
+            for (let j = 0; j < hLon; j++) {
+              const jm = (j + hLon - 1) % hLon, jp = (j + 1) % hLon;
+              const o = (i * hLon + j) * 3;
+              const oA = ((i - 1) * hLon + j) * 3, oB = ((i + 1) * hLon + j) * 3;
+              const oL = (i * hLon + jm) * 3, oR = (i * hLon + jp) * 3;
+              for (let c = 0; c < 3; c++) {
+                const avg = (src[oA + c] + src[oB + c] + src[oL + c] + src[oR + c]) * 0.25;
+                dst[o + c] = src[o + c] * 0.42 + avg * 0.58;
+              }
+            }
+          }
+          for (let j = 0; j < hLon; j++) {
+            for (let c = 0; c < 3; c++) {
+              dst[(0 * hLon + j) * 3 + c] = src[(0 * hLon + j) * 3 + c];
+              dst[(hLat * hLon + j) * 3 + c] = src[(hLat * hLon + j) * 3 + c];
+            }
+          }
+          const tmpArr = src; src = dst; dst = tmpArr;
+        }
+        for (let k = 0; k < cnt * 3; k++) verts[base * 3 + k] = src[k];
+      }
+
       const refX = side * 0.30, refY = 0.08, refZ = 0.0;
       for (let i = 0; i < hLat; i++) {
         for (let j = 0; j < hLon; j++) {
@@ -246,19 +381,20 @@
     }
 
     /* --- المخيخ (فصان بشرائط folia) --- */
-    const cLat = Math.max(6, Math.round(16 * scale));
-    const cLon = Math.max(10, Math.round(28 * scale));
+    const cLat = Math.max(12, Math.round(24 * scale));
+    const cLon = Math.max(18, Math.round(40 * scale));
     {
       const base = verts.length / 3;
       for (let i = 0; i <= cLat; i++) {
         const lat = (-0.5 + i / cLat) * Math.PI;
         const cl = Math.cos(lat), sl = Math.sin(lat);
-        const folia = 1 + 0.045 * ((i & 1) ? -1 : 1);
+        const folia = 1 + 0.016 * ((i & 1) ? -1 : 1);
+        const foliaAo = (i & 1) ? 0.62 : 0.94;
         for (let j = 0; j < cLon; j++) {
           const lon = (j / cLon) * TAU;
           const dx = cl * Math.cos(lon), dz = cl * Math.sin(lon);
           const pinch = 1 - 0.24 * Math.exp(-(dx * dx) / 0.045);
-          addV(dx * 0.56, -0.505 + sl * 0.29 * folia * pinch, -0.705 + dz * 0.36 * folia * pinch);
+          addV(dx * 0.56, -0.505 + sl * 0.29 * folia * pinch, -0.705 + dz * 0.36 * folia * pinch, foliaAo);
         }
       }
       const cbPal = REGION_INDEX.cerebellum || 0;
@@ -271,8 +407,8 @@
     }
 
     /* --- جذع الدماغ (أنبوب منحنٍ) --- */
-    const sRings = Math.max(6, Math.round(13 * scale));
-    const sSeg = Math.max(8, Math.round(16 * scale));
+    const sRings = Math.max(9, Math.round(14 * scale));
+    const sSeg = Math.max(12, Math.round(22 * scale));
     {
       const base = verts.length / 3;
       const stemPal = REGION_INDEX.brainstem || 0;
@@ -372,16 +508,116 @@
       addFibLobe("basal", side, 0.31, 0.07, 0.13, 0.105, 0.155, 0.205, 96);
     }
 
+    /* ميلان النموذج (والنوى) حول المحور العمودي — يطابق ميلان مواضع المناطق */
+    const tiltC = Math.cos(MODEL_TILT), tiltS = Math.sin(MODEL_TILT);
+    for (let i = 0; i < verts.length; i += 3) {
+      const x = verts[i], z = verts[i + 2];
+      verts[i] = x * tiltC + z * tiltS;
+      verts[i + 2] = -x * tiltS + z * tiltC;
+    }
+    for (let i = 0; i < qNrm.length; i += 3) {
+      const nx = qNrm[i], nz = qNrm[i + 2];
+      qNrm[i] = nx * tiltC + nz * tiltS;
+      qNrm[i + 2] = -nx * tiltS + nz * tiltC;
+    }
+    for (let i = 0; i < qCen.length; i += 3) {
+      const cx0 = qCen[i], cz0 = qCen[i + 2];
+      qCen[i] = cx0 * tiltC + cz0 * tiltS;
+      qCen[i + 2] = -cx0 * tiltS + cz0 * tiltC;
+    }
+    for (let li = 0; li < lobes.length; li++) {
+      const lb = lobes[li];
+      const pts = lb.pts;
+      for (let k = 0; k < pts.length; k += 3) {
+        const x = pts[k], z = pts[k + 2];
+        pts[k] = x * tiltC + z * tiltS;
+        pts[k + 2] = -x * tiltS + z * tiltC;
+      }
+      for (let ri = 0; ri < lb.rings.length; ri++) {
+        const rg = lb.rings[ri];
+        for (let k = 0; k < rg.length; k += 3) {
+          const x = rg[k], z = rg[k + 2];
+          rg[k] = x * tiltC + z * tiltS;
+          rg[k + 2] = -x * tiltS + z * tiltC;
+        }
+      }
+      const lx = lb.cx, lz = lb.cz;
+      lb.cx = lx * tiltC + lz * tiltS;
+      lb.cz = -lx * tiltS + lz * tiltC;
+    }
+
     const nv = verts.length / 3;
     const nq = qPal.length;
     const VX = new Float32Array(nv), VY = new Float32Array(nv), VZ = new Float32Array(nv);
     for (let i = 0; i < nv; i++) { VX[i] = verts[i * 3]; VY[i] = verts[i * 3 + 1]; VZ[i] = verts[i * 3 + 2]; }
+
+    /* تطبيع النورمات على الرؤوس (Smooth normals) لتماسك اللمعان عبر التلافيف */
+    const vnx = new Float32Array(nv), vny = new Float32Array(nv), vnz = new Float32Array(nv);
+    for (let q = 0; q < nq; q++) {
+      const nx = qNrm[q * 3], ny = qNrm[q * 3 + 1], nz = qNrm[q * 3 + 2];
+      for (let k = 0; k < 4; k++) {
+        const vi = qIdx[q * 4 + k];
+        vnx[vi] += nx; vny[vi] += ny; vnz[vi] += nz;
+      }
+    }
+    for (let i = 0; i < nv; i++) {
+      const l = Math.hypot(vnx[i], vny[i], vnz[i]) || 1;
+      vnx[i] /= l; vny[i] /= l; vnz[i] /= l;
+    }
+    const qNrmSmooth = new Float32Array(nq * 3);
+    for (let q = 0; q < nq; q++) {
+      let sx = 0, sy = 0, sz = 0;
+      for (let k = 0; k < 4; k++) {
+        const vi = qIdx[q * 4 + k];
+        sx += vnx[vi]; sy += vny[vi]; sz += vnz[vi];
+      }
+      // النورم الناعم هو الأساس لتماسك اللمعان، مع لمسة من النورم المسطّح لحدّة الشقوق
+      let nx = sx * 0.88 + qNrm[q * 3] * 0.12;
+      let ny = sy * 0.88 + qNrm[q * 3 + 1] * 0.12;
+      let nz = sz * 0.88 + qNrm[q * 3 + 2] * 0.12;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      qNrmSmooth[q * 3] = nx / l; qNrmSmooth[q * 3 + 1] = ny / l; qNrmSmooth[q * 3 + 2] = nz / l;
+    }
+
+    /* مخازن WebGL: 6 رؤوس لكل رباعية (موقع + نورم ناعم + فهرس اللوحة + إظلام الشق) */
+    const gVerts = new Float32Array(nq * 6 * 8);
+    {
+      const nrmBlend = new Float32Array(nq * 4 * 3);
+      for (let q = 0; q < nq; q++) {
+        const fx = qNrm[q * 3], fy = qNrm[q * 3 + 1], fz = qNrm[q * 3 + 2];
+        for (let k = 0; k < 4; k++) {
+          const vi = qIdx[q * 4 + k];
+          let nx = vnx[vi] * 0.90 + fx * 0.10;
+          let ny = vny[vi] * 0.90 + fy * 0.10;
+          let nz = vnz[vi] * 0.90 + fz * 0.10;
+          const l = Math.hypot(nx, ny, nz) || 1;
+          const o = (q * 4 + k) * 3;
+          nrmBlend[o] = nx / l; nrmBlend[o + 1] = ny / l; nrmBlend[o + 2] = nz / l;
+        }
+      }
+      const triOrder = [0, 1, 2, 0, 2, 3];
+      let o = 0;
+      for (let q = 0; q < nq; q++) {
+        const pal = qPal[q];
+        for (let t6 = 0; t6 < 6; t6++) {
+          const corner = triOrder[t6];
+          const vi = qIdx[q * 4 + corner];
+          const no = (q * 4 + corner) * 3;
+          gVerts[o++] = VX[vi]; gVerts[o++] = VY[vi]; gVerts[o++] = VZ[vi];
+          gVerts[o++] = nrmBlend[no]; gVerts[o++] = nrmBlend[no + 1]; gVerts[o++] = nrmBlend[no + 2];
+          gVerts[o++] = pal;
+          gVerts[o++] = vao[vi];
+        }
+      }
+    }
+
     const model = {
       detail, nv, nq, VX, VY, VZ,
       QI: Uint16Array.from(qIdx),
       QP: Uint8Array.from(qPal),
-      QN: Float32Array.from(qNrm),
+      QN: qNrmSmooth,
       QC: Float32Array.from(qCen),
+      gVerts, gCount: nq * 6,
       lobes
     };
     modelCache.set(key, model);
@@ -402,12 +638,194 @@
     }, options || {});
 
     const ctx = canvas.getContext("2d", { alpha: true });
+    // لوحة خارجية لرسم سطح المخ ثم دمجه بتنعيم خفيف يخفي حدود الرباعيات
+    const off = document.createElement("canvas");
+    const octx = off.getContext("2d", { alpha: true });
+    let offW = 0, offH = 0;
     const model = buildModel(opts.detail);
     const { nv, nq, VX, VY, VZ, QI, QP, QN, QC, lobes } = model;
 
+    /* ---------- عارض WebGL للسطح (تظليل لكل بكسل + مخزن عمق) ---------- */
+    const glCanvas = document.createElement("canvas");
+    let gl = null, glProg = null, glVbo = null, glU = null;
+    let glTex = { dark: null, light: null };
+    let glAttr = null;
+
+    const GL_VS = [
+      "precision highp float;",
+      "attribute vec3 aPos;",
+      "attribute vec3 aNrm;",
+      "attribute float aPal;",
+      "attribute float aAo;",
+      "uniform float uCosY, uSinY, uCosX, uSinX, uScale, uCx, uCy, uW, uH, uPerspK, uPerspD;",
+      "varying vec3 vNrm;",
+      "varying float vPal;",
+      "varying float vAo;",
+      "void main() {",
+      "  float lx = aPos.x * uCosY + aPos.z * uSinY;",
+      "  float lz = -aPos.x * uSinY + aPos.z * uCosY;",
+      "  float ly = aPos.y * uCosX - lz * uSinX;",
+      "  float lz2 = aPos.y * uSinX + lz * uCosX;",
+      "  float persp = uPerspD / (uPerspD - lz2 * uPerspK);",
+      "  float sx = uCx + lx * uScale * persp;",
+      "  float sy = uCy - ly * uScale * persp;",
+      "  gl_Position = vec4(sx / uW * 2.0 - 1.0, 1.0 - sy / uH * 2.0, -lz2 * 0.45, 1.0);",
+      "  float nlx = aNrm.x * uCosY + aNrm.z * uSinY;",
+      "  float nlz = -aNrm.x * uSinY + aNrm.z * uCosY;",
+      "  float nly = aNrm.y * uCosX - nlz * uSinX;",
+      "  float nvz = aNrm.y * uSinX + nlz * uCosX;",
+      "  vNrm = vec3(nlx, nly, nvz);",
+      "  vPal = aPal;",
+      "  vAo = aAo;",
+      "}"
+    ].join("\n");
+
+    const GL_FS = [
+      "#ifdef GL_FRAGMENT_PRECISION_HIGH",
+      "precision highp float;",
+      "#else",
+      "precision mediump float;",
+      "#endif",
+      "varying vec3 vNrm;",
+      "varying float vPal;",
+      "varying float vAo;",
+      "uniform sampler2D uMatTex;",
+      "uniform vec3 uL;",
+      "uniform float uAmb, uDif, uRim, uGamma, uSpecMax;",
+      "uniform float uHasLes, uLesPal, uGlassSel, uSelPal, uSelMat, uCbPal, uStemPal;",
+      "uniform float uPulseSel, uPulseLes, uDeep;",
+      "void main() {",
+      "  vec3 N = normalize(vNrm);",
+      "  float baseMat = 0.0;",
+      "  baseMat = mix(baseMat, 1.0, step(abs(vPal - uCbPal), 0.25));",
+      "  baseMat = mix(baseMat, 2.0, step(abs(vPal - uStemPal), 0.25));",
+      "  float mat = baseMat;",
+      "  float focus = 0.0;",
+      "  if (uHasLes > 0.5) {",
+      "    if (step(abs(vPal - uLesPal), 0.25) > 0.5) { mat = 3.0; focus = 1.0; }",
+      "    else { mat = baseMat + 4.0; }",
+      "  } else if (uGlassSel > 0.5) {",
+      "    if (step(abs(vPal - uSelPal), 0.25) > 0.5 && uSelMat > 0.5) { mat = uSelMat; focus = 1.0; }",
+      "    else { mat = baseMat + 4.0; }",
+      "  }",
+      "  float u = (mat + 0.5) / 16.0;",
+      "  vec4 baseP = texture2D(uMatTex, vec2(u, 0.16666667));",
+      "  vec4 shadowP = texture2D(uMatTex, vec2(u, 0.5));",
+      "  vec3 base = baseP.rgb;",
+      "  vec3 shadow = shadowP.rgb;",
+      "  float diff = max(dot(N, uL), 0.0);",
+      "  vec3 L2 = normalize(vec3(0.58, 0.16, 0.80));",
+      "  float diff2 = max(dot(N, L2), 0.0);",
+      "  float rim = 1.0 - clamp(abs(N.z), 0.0, 1.0);",
+      "  rim = rim * rim;",
+      "  float ao = 0.44 + 0.56 * clamp(vAo, 0.0, 1.0);",
+      "  float inten = (uAmb + uDif * pow(diff, uGamma) + 0.15 * diff2) * ao + uRim * rim;",
+      "  vec3 H = normalize(uL + vec3(0.0, 0.0, 1.0));",
+      "  vec3 H2 = normalize(L2 + vec3(0.0, 0.0, 1.0));",
+      "  float specMask = 0.40 + 0.60 * clamp(vAo, 0.0, 1.0);",
+      "  float spec = pow(max(dot(N, H), 0.0), shadowP.a * 64.0) * baseP.a * specMask;",
+      "  spec += pow(max(dot(N, H2), 0.0), 12.0) * 0.16 * baseP.a * specMask;",
+      "  float pf = mix(uPulseSel, uPulseLes, step(0.5, uHasLes));",
+      "  if (focus > 0.5) { inten += 0.20 * pf; spec *= 1.0 + 1.0 * pf; }",
+      "  inten = clamp(inten, 0.0, 1.0);",
+      "  vec3 col = mix(shadow, base, inten);",
+      "  float sp2 = clamp(spec / uSpecMax, 0.0, 1.0) * uSpecMax;",
+      "  col = col + (vec3(1.0, 0.9725, 0.992) - col) * sp2;",
+      "  float alpha = 1.0;",
+      "  if (uDeep > 0.5) {",
+      "    if (focus > 0.5) alpha = 0.95;",
+      "    else if (uHasLes > 0.5) alpha = 0.12;",
+      "    else if (uGlassSel > 0.5) alpha = 0.24;",
+      "    else alpha = 0.30;",
+      "  }",
+      "  gl_FragColor = vec4(col, alpha);",
+      "}"
+    ].join("\n");
+
+    function makeMatTexture(theme) {
+      const defs = MAT_DEFS_BY_THEME[theme];
+      if (!gl || !defs || !defs.length) return null;
+      const data = new Uint8Array(16 * 3 * 4);
+      for (let m = 0; m < MAT_COUNT; m++) {
+        const d = defs[m] || defs[0];
+        const o0 = m * 4;
+        data[o0] = clamp(Math.round(d.base[0]), 0, 255);
+        data[o0 + 1] = clamp(Math.round(d.base[1]), 0, 255);
+        data[o0 + 2] = clamp(Math.round(d.base[2]), 0, 255);
+        data[o0 + 3] = clamp(Math.round(d.specAmt * 255), 0, 255);
+        const o1 = (16 + m) * 4;
+        data[o1] = clamp(Math.round(d.shadow[0]), 0, 255);
+        data[o1 + 1] = clamp(Math.round(d.shadow[1]), 0, 255);
+        data[o1 + 2] = clamp(Math.round(d.shadow[2]), 0, 255);
+        data[o1 + 3] = clamp(Math.round((d.specPow / 64) * 255), 0, 255);
+      }
+      const tex = gl.createTexture();
+      if (!tex) return null;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 3, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return tex;
+    }
+
+    function initGL() {
+      if (gl || model.gCount <= 0) return;
+      try {
+        const attrs = { alpha: true, antialias: true, depth: true, preserveDrawingBuffer: true, premultipliedAlpha: true };
+        const g = glCanvas.getContext("webgl", attrs) || glCanvas.getContext("experimental-webgl", attrs);
+        if (!g) return;
+        function sh(type, src) {
+          const s = g.createShader(type);
+          if (!s) return null;
+          g.shaderSource(s, src);
+          g.compileShader(s);
+          if (!g.getShaderParameter(s, g.COMPILE_STATUS)) return null;
+          return s;
+        }
+        const vs = sh(g.VERTEX_SHADER, GL_VS);
+        const fs = sh(g.FRAGMENT_SHADER, GL_FS);
+        if (!vs || !fs) return;
+        const prog = g.createProgram();
+        if (!prog) return;
+        g.attachShader(prog, vs);
+        g.attachShader(prog, fs);
+        g.linkProgram(prog);
+        if (!g.getProgramParameter(prog, g.LINK_STATUS)) return;
+
+        const vbo = g.createBuffer();
+        if (!vbo) return;
+        g.bindBuffer(g.ARRAY_BUFFER, vbo);
+        g.bufferData(g.ARRAY_BUFFER, model.gVerts, g.STATIC_DRAW);
+
+        const names = ["uCosY", "uSinY", "uCosX", "uSinX", "uScale", "uCx", "uCy", "uW", "uH",
+          "uPerspK", "uPerspD", "uMatTex", "uL", "uAmb", "uDif", "uRim", "uGamma", "uSpecMax",
+          "uHasLes", "uLesPal", "uGlassSel", "uSelPal", "uSelMat", "uCbPal", "uStemPal",
+          "uPulseSel", "uPulseLes", "uDeep"];
+        const U = {};
+        for (let i = 0; i < names.length; i++) U[names[i]] = g.getUniformLocation(prog, names[i]);
+        const aPos = g.getAttribLocation(prog, "aPos");
+        const aNrm = g.getAttribLocation(prog, "aNrm");
+        const aPal = g.getAttribLocation(prog, "aPal");
+        const aAo = g.getAttribLocation(prog, "aAo");
+        if (aPos < 0 || aNrm < 0 || aPal < 0 || aAo < 0) return;
+
+        gl = g; glProg = prog; glVbo = vbo; glU = U;
+        glAttr = { pos: aPos, nrm: aNrm, pal: aPal, ao: aAo };
+        glTex.dark = makeMatTexture("dark");
+        glTex.light = makeMatTexture("light");
+        if (!glTex.dark || !glTex.light) { gl = null; return; }
+      } catch (_) {
+        gl = null;
+      }
+    }
+    initGL();
+
     const VSX = new Float32Array(nv), VSY = new Float32Array(nv), VSZ = new Float32Array(nv);
     const QD = new Float32Array(nq), QNZ = new Float32Array(nq), QDF = new Float32Array(nq);
-    const QRIM = new Float32Array(nq), QCY = new Float32Array(nq);
+    const QRIM = new Float32Array(nq), QCY = new Float32Array(nq), QSP = new Float32Array(nq);
     const order = new Array(nq);
     for (let i = 0; i < nq; i++) order[i] = i;
     const sweepList = new Int32Array(nq);
@@ -462,6 +880,10 @@
       if (canvas.width !== tw || canvas.height !== th) {
         canvas.width = tw;
         canvas.height = th;
+      }
+      if (offW !== tw || offH !== th) {
+        offW = tw; offH = th;
+        off.width = tw; off.height = th;
       }
       requestDraw();
     }
@@ -561,9 +983,83 @@
       ctx.restore();
     }
 
+    /* ---------- رسم سطح المخ عبر WebGL (تظليل لكل بكسل) ---------- */
+    const LIGHT_DIR = [-0.34, 0.60, 0.72];
+    const GL_LX = LIGHT_DIR[0], GL_LY = LIGHT_DIR[1], GL_LZ = LIGHT_DIR[2];
+    const GL_LN = Math.hypot(GL_LX, GL_LY, GL_LZ) || 1;
+
+    function renderGL(wCss, hCss, cx, cy, scale, cosY, sinY, cosX, sinX, light, pulse, pulse2, selPal, lesPal, hasLes, glassSel) {
+      const g = gl;
+      if (!g) return false;
+      try {
+        const tw = Math.max(1, canvas.width), th = Math.max(1, canvas.height);
+        if (glCanvas.width !== tw || glCanvas.height !== th) {
+          glCanvas.width = tw;
+          glCanvas.height = th;
+        }
+        g.viewport(0, 0, tw, th);
+        g.disable(g.CULL_FACE);
+        g.enable(g.DEPTH_TEST);
+        g.depthFunc(g.LESS);
+        g.depthMask(true);
+        g.enable(g.BLEND);
+        g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE_MINUS_SRC_ALPHA);
+        g.clearColor(0, 0, 0, 0);
+        g.clearDepth(1);
+        g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+        g.useProgram(glProg);
+        g.bindBuffer(g.ARRAY_BUFFER, glVbo);
+        const stride = 32;
+        g.enableVertexAttribArray(glAttr.pos);
+        g.vertexAttribPointer(glAttr.pos, 3, g.FLOAT, false, stride, 0);
+        g.enableVertexAttribArray(glAttr.nrm);
+        g.vertexAttribPointer(glAttr.nrm, 3, g.FLOAT, false, stride, 12);
+        g.enableVertexAttribArray(glAttr.pal);
+        g.vertexAttribPointer(glAttr.pal, 1, g.FLOAT, false, stride, 24);
+        g.enableVertexAttribArray(glAttr.ao);
+        g.vertexAttribPointer(glAttr.ao, 1, g.FLOAT, false, stride, 28);
+
+        const U = glU;
+        g.uniform1f(U.uCosY, cosY); g.uniform1f(U.uSinY, sinY);
+        g.uniform1f(U.uCosX, cosX); g.uniform1f(U.uSinX, sinX);
+        g.uniform1f(U.uScale, scale);
+        g.uniform1f(U.uCx, cx); g.uniform1f(U.uCy, cy);
+        g.uniform1f(U.uW, wCss); g.uniform1f(U.uH, hCss);
+        g.uniform1f(U.uPerspK, 0.95); g.uniform1f(U.uPerspD, 4.2);
+
+        const themeKey = light ? "light" : "dark";
+        const cfg = LIGHT_CFG[themeKey];
+        g.activeTexture(g.TEXTURE0);
+        g.bindTexture(g.TEXTURE_2D, glTex[themeKey]);
+        g.uniform1i(U.uMatTex, 0);
+        g.uniform3f(U.uL, GL_LX / GL_LN, GL_LY / GL_LN, GL_LZ / GL_LN);
+        g.uniform1f(U.uAmb, cfg.amb);
+        g.uniform1f(U.uDif, cfg.dif);
+        g.uniform1f(U.uRim, cfg.rim);
+        g.uniform1f(U.uGamma, cfg.gamma);
+        g.uniform1f(U.uSpecMax, SPEC_MAX);
+
+        g.uniform1f(U.uHasLes, hasLes ? 1 : 0);
+        g.uniform1f(U.uLesPal, lesPal);
+        g.uniform1f(U.uGlassSel, glassSel ? 1 : 0);
+        g.uniform1f(U.uSelPal, selPal);
+        const selMat = glassSel && SEL_MAT_BY_PAL[selPal] !== undefined ? SEL_MAT_BY_PAL[selPal] : 0;
+        g.uniform1f(U.uSelMat, selMat);
+        g.uniform1f(U.uCbPal, REGION_INDEX.cerebellum || 0);
+        g.uniform1f(U.uStemPal, REGION_INDEX.brainstem || 0);
+        g.uniform1f(U.uPulseSel, pulse);
+        g.uniform1f(U.uPulseLes, pulse2);
+        g.uniform1f(U.uDeep, deepMode ? 1 : 0);
+
+        g.drawArrays(g.TRIANGLES, 0, model.gCount);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
     /* ---------- الرسم ---------- */
     const tmp = { x: 0, y: 0, z: 0 };
-    const LIGHT_DIR = [-0.34, 0.60, 0.72];
 
     function draw(now) {
       const w = cssW, h = cssH;
@@ -597,6 +1093,27 @@
       drawBackdrop(w, h, cx, cy, light);
       drawPedestal(w, h, cx, cy, scale, light, t);
 
+      const selPal = selected ? (REGION_INDEX[selected] || 0) : 0;
+      const lesPal = lesionId ? (REGION_INDEX[lesionId] || 0) : 0;
+      const hasLes = lesPal > 0;
+      const hasSel = selPal > 0;
+      const glassSel = hasSel && !(hasLes && selPal === lesPal);
+      const pulse = 0.5 + 0.5 * Math.sin(t / 150);
+      const pulse2 = 0.5 + 0.5 * Math.sin(t / 250);
+
+      let useGL = false;
+      if (gl) {
+        useGL = renderGL(w, h, cx, cy, scale, cosY, sinY, cosX, sinX, light, pulse, pulse2, selPal, lesPal, hasLes, glassSel);
+        if (useGL) {
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = "source-over";
+          ctx.drawImage(glCanvas, 0, 0);
+          ctx.restore();
+        }
+      }
+      if (!useGL) {
       /* ---- إسقاط الرؤوس ---- */
       for (let i = 0; i < nv; i++) {
         const x = VX[i], y = VY[i], z = VZ[i];
@@ -610,17 +1127,14 @@
         VSZ[i] = lz2;
       }
 
-      /* ---- تجهيز الرباعيات: عمق، اتجاه، إضاءة، شريط المسح ---- */
-      const selPal = selected ? (REGION_INDEX[selected] || 0) : 0;
-      const lesPal = lesionId ? (REGION_INDEX[lesionId] || 0) : 0;
-      const hasLes = lesPal > 0;
-      const hasSel = selPal > 0;
-      const glassSel = hasSel && !(hasLes && selPal === lesPal);
-      const sweepOn = !reduceMotion;
-      const sweepY = sweepOn ? -1.05 + 1.95 * ((t / 6400) % 1) : 99;
-      const band = 0.05;
-      let nSweep = 0;
+      /* ---- تجهيز الرباعيات: عمق، اتجاه، إضاءة منتشرة ولمعة ---- */
+      const themeKey = light ? "light" : "dark";
+      const cfg = LIGHT_CFG[themeKey];
+      const lutSet = SHADE_LUT[themeKey];
+      const specSet = MAT_SPEC[themeKey];
       const LX = LIGHT_DIR[0], LY = LIGHT_DIR[1], LZ = LIGHT_DIR[2];
+      const hLen = Math.hypot(LX, LY, LZ + 1) || 1;
+      const HX = LX / hLen, HY = LY / hLen, HZ = (LZ + 1) / hLen;
 
       for (let q = 0; q < nq; q++) {
         const q4 = q * 4;
@@ -637,76 +1151,91 @@
         const az = nvz < 0 ? -nvz : nvz;
         const rim = 1 - (az > 1 ? 1 : az);
         QRIM[q] = rim * rim;
+        const hd = nlx * HX + nly * HY + nvz * HZ;
+        QSP[q] = hd > 0 ? hd : 0;
         const cxm = QC[q * 3], cym = QC[q * 3 + 1], czm = QC[q * 3 + 2];
         const clz = -cxm * sinY + czm * cosY;
-        const cly = cym * cosX - clz * sinX;
-        QCY[q] = cly;
-        if (sweepOn && Math.abs(cly - sweepY) < band) sweepList[nSweep++] = q;
+        QCY[q] = cym * cosX - clz * sinX;
       }
       order.sort((a, b) => QD[a] - QD[b]);
 
-      /* ---- المرور الرئيسي: زجاج شبه شفاف مرتّب من الخلف إلى الأمام ---- */
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-      const pulse = 0.5 + 0.5 * Math.sin(t / 360);
-      const pulse2 = 0.5 + 0.5 * Math.sin(t / 250);
-      let lastLw = -1;
+      /* ---- المرور الرئيسي: سطح واقعي مصمت مرتّب من الخلف إلى الأمام ---- */
+      octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      octx.globalCompositeOperation = "source-over";
+      octx.globalAlpha = 1;
+      octx.clearRect(0, 0, w, h);
+      octx.lineJoin = "round";
+      octx.lineCap = "round";
+      let lastAlpha = -1;
 
       for (let k = 0; k < nq; k++) {
         const q = order[k];
         const pal = QP[q];
-        const front = QNZ[q] > 0;
-        const diff = QDF[q], rim = QRIM[q];
-        let a, ea, fillCode = pal, edgeCode = CODE_EDGE0 + pal, lw = 0.8;
-
-        if (light) {
-          a = front ? 0.052 + 0.135 * diff + 0.215 * rim : 0.026 + 0.04 * rim;
-          ea = front ? 0.15 + 0.11 * diff + 0.20 * rim : 0;
-        } else {
-          a = front ? 0.045 + 0.15 * diff + 0.27 * rim : 0.020 + 0.05 * rim;
-          ea = front ? 0.07 + 0.11 * diff + 0.21 * rim : 0;
-        }
-        if (pal === 0) { a *= 0.82; ea *= 0.8; }
-
-        if (hasLes && pal === lesPal) {
-          fillCode = CODE_LES_FILL;
-          edgeCode = CODE_LES_EDGE;
-          const gl = Math.abs(Math.sin(t / 105 + (q & 7) * 1.9));
-          a = (a * 1.75 + 0.055 + 0.025 * pulse2) * (0.70 + 0.30 * gl);
-          if (front) ea = (ea * 1.6 + 0.20 + 0.09 * pulse) * (0.62 + 0.38 * gl);
-          lw = 1.05;
-        } else if (hasLes) {
-          a *= CORE_PALS[lesPal] ? 0.56 : 0.50;
-          ea *= 0.55;
+        let mat, focus = false;
+        if (hasLes) {
+          if (pal === lesPal) { mat = MAT_LESION; focus = true; }
+          else mat = (BASE_MAT_BY_PAL[pal] || 0) + 4;
         } else if (glassSel) {
-          if (CORE_PALS[selPal]) {
-            a *= 0.50; ea *= 0.58;
-          } else if (pal === selPal) {
-            a = a * 1.55 + 0.035 + 0.03 * pulse;
-            if (front) ea = ea * 1.5 + 0.16 + 0.08 * pulse;
-            lw = 1.05;
-          } else {
-            a *= 0.50; ea *= 0.55;
-          }
+          const sm = SEL_MAT_BY_PAL[pal];
+          if (pal === selPal && sm !== undefined) { mat = sm; focus = true; }
+          else mat = (BASE_MAT_BY_PAL[pal] || 0) + 4;
+        } else {
+          mat = BASE_MAT_BY_PAL[pal] || 0;
         }
-        if (deepMode && !hasLes) { a *= 0.72; ea *= 0.78; }
 
-        if (a < 0.010) continue;
+        // في وضع البنى العميقة تصبح القشرة شبه شفافة (عرض تشريحي داخلي)
+        let alpha = 1;
+        if (deepMode) {
+          if (focus) alpha = 0.95;
+          else if (hasLes) alpha = 0.12;
+          else if (glassSel) alpha = 0.24;
+          else alpha = 0.30;
+        }
+
+        let inten = cfg.amb + cfg.dif * Math.pow(QDF[q], cfg.gamma) + cfg.rim * QRIM[q];
+        const sp = specSet[mat];
+        let spec = QSP[q] > 0 ? Math.pow(QSP[q], sp.pow) * sp.amt : 0;
+        if (focus) {
+          const pu = hasLes ? pulse2 : pulse;
+          inten += 0.20 * pu;
+          spec *= 1 + 1.0 * pu;
+        }
+        if (inten < 0) inten = 0; else if (inten > 1) inten = 1;
+        let si = (spec / SPEC_MAX * 7 + 0.5) | 0;
+        if (si > 7) si = 7; else if (si < 0) si = 0;
+        const di = (inten * 63 + 0.5) | 0;
+        const fill = lutSet[mat][di * 8 + si];
+
+        if (alpha !== lastAlpha) { octx.globalAlpha = alpha; lastAlpha = alpha; }
         const q4 = q * 4;
         const i0 = QI[q4], i1 = QI[q4 + 1], i2 = QI[q4 + 2], i3 = QI[q4 + 3];
-        ctx.beginPath();
-        ctx.moveTo(VSX[i0], VSY[i0]);
-        ctx.lineTo(VSX[i1], VSY[i1]);
-        ctx.lineTo(VSX[i2], VSY[i2]);
-        ctx.lineTo(VSX[i3], VSY[i3]);
-        ctx.closePath();
-        ctx.fillStyle = colStr(fillCode, a, light);
-        ctx.fill();
-        if (ea > 0.02) {
-          ctx.strokeStyle = colStr(edgeCode, ea, light);
-          if (lw !== lastLw) { ctx.lineWidth = lw; lastLw = lw; }
-          ctx.stroke();
-        }
+        octx.beginPath();
+        octx.moveTo(VSX[i0], VSY[i0]);
+        octx.lineTo(VSX[i1], VSY[i1]);
+        octx.lineTo(VSX[i2], VSY[i2]);
+        octx.lineTo(VSX[i3], VSY[i3]);
+        octx.closePath();
+        octx.fillStyle = fill;
+        octx.fill();
+        // حدّ بنفس اللون لسدّ الفواصل الدقيقة بين الرباعيات
+        octx.strokeStyle = fill;
+        octx.lineWidth = alpha < 1 ? 0.6 : 0.85;
+        octx.stroke();
+      }
+      octx.globalAlpha = 1;
+
+      // دمج سطح المخ مع تنعيم خفيف (يزيل تجزّؤ المضلعات ويحوّله إلى سطح لامع متصل)
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      const blurPx = (hero ? 0.8 : 1.0) * dpr;
+      try {
+        if ("filter" in ctx && typeof ctx.filter === "string") ctx.filter = "blur(" + blurPx.toFixed(2) + "px)";
+      } catch (_) {}
+      ctx.drawImage(off, 0, 0);
+      try { ctx.filter = "none"; } catch (_) {}
+      ctx.restore();
       }
 
       /* ---- الطبقة المضيئة (جمع ضوئي في السمة الداكنة) ---- */
@@ -800,43 +1329,7 @@
         }
       }
 
-      // (ج) شريط المسح العمودي (توهّج أسطح الرباعيات القريبة منه)
-      if (nSweep > 0) {
-        for (let k = 0; k < nSweep; k++) {
-          const q = sweepList[k];
-          const dyS = Math.abs(QCY[q] - sweepY);
-          const pa = (1 - dyS / band) * (light ? 0.10 : 0.14);
-          if (pa < 0.03) continue;
-          const q4 = q * 4;
-          const i0 = QI[q4], i1 = QI[q4 + 1], i2 = QI[q4 + 2], i3 = QI[q4 + 3];
-          ctx.beginPath();
-          ctx.moveTo(VSX[i0], VSY[i0]);
-          ctx.lineTo(VSX[i1], VSY[i1]);
-          ctx.lineTo(VSX[i2], VSY[i2]);
-          ctx.lineTo(VSX[i3], VSY[i3]);
-          ctx.closePath();
-          ctx.fillStyle = colStr(CODE_WHITE, pa, light);
-          ctx.fill();
-        }
-      }
-
-      // (د) الغبار الهولوجرامي المحيط
-      for (let k = 0; k < AMB_N; k++) {
-        const sp = t * 0.00004 * amb[k * 4 + 3];
-        const ang = amb[k * 4] + sp * 0.9;
-        const rad = amb[k * 4 + 1];
-        const y0 = (amb[k * 4 + 2] + sp) % 1;
-        projectP(Math.cos(ang) * rad, -1.0 + y0 * 2.05, Math.sin(ang) * rad, tmp);
-        if (tmp.x < -20 || tmp.x > w + 20 || tmp.y < -20 || tmp.y > h + 20) continue;
-        const fade = Math.sin(Math.PI * y0);
-        const pa = (light ? 0.20 : 0.32) * fade * fade;
-        if (pa < 0.02) continue;
-        const sz = (1.3 + 1.3 * fade) * sizeBase * (hero ? 0.85 : 1);
-        ctx.fillStyle = colStr(CODE_WHITE, pa, light);
-        ctx.fillRect(tmp.x - sz * 0.5, tmp.y - sz * 0.5, sz, sz);
-      }
-
-      // (هـ) إشارة الإصابة: موجات متوسعة وقرص تنبيه
+      // (ج) إشارة الإصابة: موجات متوسعة وقرص تنبيه
       if (hasLes && REGION_BY_ID[lesionId]) {
         const p = REGION_BY_ID[lesionId].pos;
         projectP(p[0], p[1], p[2], tmp);

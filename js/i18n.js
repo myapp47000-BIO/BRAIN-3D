@@ -252,7 +252,7 @@ window.ZN = window.ZN || {};
   const fr = {
     titleHome: "Mémoire et oubli — entre médecine et philosophie",
     titleSuffix: "Mémoire et oubli",
-    metaDesc: "Application interactive et méthodique sur la mémoire et l'oubli : concepts et théories, modèle holographique 3D du cerveau avec simulation de lésions, anatomie du cerveau et des nerfs, simulation des sens, de l'influx nerveux et des neurotransmetteurs, maladies, diagnostic et traitement, mémoire de l'enfant et tests interactifs.",
+    metaDesc: "Application interactive et méthodique sur la mémoire et l'oubli : concepts et théories, modèle anatomique 3D réaliste du cerveau avec simulation de lésions, anatomie du cerveau et des nerfs, simulation des sens, de l'influx nerveux et des neurotransmetteurs, maladies, diagnostic et traitement, mémoire de l'enfant et tests interactifs.",
     disclaimer: "Cette application est un contenu éducatif et culturel : elle ne fournit ni diagnostic ni prescription. Si vous remarquez un oubli nouveau ou qui s'aggrave et gêne votre vie, ou l'un des signes d'alerte, la consultation médicale est la première étape. Ne commencez ni n'arrêtez aucun médicament sans l'avis d'un professionnel.",
     stats: [
       { value: "55 millions", label: "personnes vivent avec une démence dans le monde (estimations de l'OMS)" },
