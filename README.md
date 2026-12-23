@@ -198,3 +198,4 @@ python tools/gen_icons.py
 ## الترخيص
 
 محتوى تعليمي مفتوح للاستخدام الشخصي والتعليمي غير التجاري مع الإشارة إلى المصدر. المصادر العلمية المذكورة في قسم «المنهج والمصادر» ملك لأصحابها.
+![Image Alt]( https://github.com/myapp47000-BIO/BRAIN-3D/blob/da5fb87d5559ae6d7300c40a8168ea338c27b4ee/Gemini_Generated_Image.png)
